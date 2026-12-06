@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 from rich.console import Console
 
 console = Console(stderr=True)
@@ -42,6 +42,12 @@ def scale_image_or_raise(
     except Exception as e:
         raise ImageReadError(f"Could not open image {image_path.name}: {e}") from e
 
+    # Saving below drops EXIF, Orientation tag included: turn the pixels upright first,
+    # or a portrait phone photo comes out sideways.
+    rotated = img.getexif().get(0x0112, 1) not in (1, None)
+    if rotated:
+        img = ImageOps.exif_transpose(img)
+
     orig_w, orig_h = img.size
 
     if orig_w > orig_h:
@@ -68,7 +74,7 @@ def scale_image_or_raise(
 
     out_path = image_path.parent / out_name
 
-    if not scale_needed and image_path.suffix.lower() in (".jpg", ".jpeg") and not suffix:
+    if not scale_needed and not rotated and image_path.suffix.lower() in (".jpg", ".jpeg") and not suffix:
         if not silent:
             console.print(f"[dim]No scaling or format change needed for {image_path.name}[/dim]")
         return ScaleImageResult(path=image_path, action="unchanged")

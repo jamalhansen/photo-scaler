@@ -104,3 +104,24 @@ def test_scale_image_or_raise_raises_on_missing_file(tmp_path):
         pass
     else:
         raise AssertionError("Expected ImageReadError")
+
+
+def test_scale_turns_sideways_photo_upright(tmp_path):
+    img_path = tmp_path / "sideways.jpg"
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    Image.new("RGB", (400, 200), color="blue").save(img_path, exif=exif)
+    result = scale_image_or_raise(img_path, max_dim=100, silent=True)
+    with Image.open(result.path) as img:
+        assert img.size == (50, 100)
+
+
+def test_small_sideways_jpeg_is_rewritten_upright(tmp_path):
+    img_path = tmp_path / "small.jpg"
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    Image.new("RGB", (40, 20), color="blue").save(img_path, exif=exif)
+    result = scale_image_or_raise(img_path, max_dim=100, silent=True)
+    assert result.action != "unchanged"
+    with Image.open(result.path) as img:
+        assert img.size == (20, 40)
